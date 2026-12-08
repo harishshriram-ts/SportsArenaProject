@@ -1,0 +1,79 @@
+/* ===== Detail pages ===== */
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; align-items: start; }
+.detail-main { display: grid; gap: 24px; min-width: 0; }
+.detail-side { position: sticky; top: calc(var(--nav-h) + 20px); display: grid; gap: 20px; }
+.detail-media { border-radius: var(--r-lg); border: 1px solid var(--line); aspect-ratio: 16 / 8; }
+.detail-title { display: grid; gap: 12px; justify-items: start; }
+.fact-row { display: flex; flex-wrap: wrap; gap: 12px 28px; color: #C5D8CD; }
+.fact-row li { display: flex; align-items: center; gap: 10px; }
+.fact-row svg { color: var(--em); flex: none; }
+.prose { color: #C5D8CD; max-width: 70ch; white-space: pre-line; }
+
+.tournament-hero { background: var(--pitch); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 32px; display: grid; gap: 16px; }
+.tournament-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+.detail-grid dt { display: flex; align-items: center; gap: 8px; color: var(--mute); font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+.detail-grid dt svg { color: var(--em); }
+.detail-grid dd { font-weight: 600; }
+
+.mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; background: var(--turf); border-radius: var(--r-md); }
+.mini-grid dt { color: var(--mute); font-size: 0.78rem; font-weight: 600; }
+.mini-grid dd { font-weight: 600; overflow-wrap: anywhere; }
+.registration-state { display: grid; gap: 14px; justify-items: start; }
+.registration-state p { color: #C5D8CD; }
+.registration-state .mini-grid { width: 100%; }
+
+/* ===== Booking panel ===== */
+.booking-panel { gap: 18px; }
+.date-pick { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; color: var(--mute); font-weight: 600; font-size: 0.9rem; }
+.date-pick svg { color: var(--em); }
+.slot-loading { display: flex; align-items: center; gap: 10px; color: var(--mute); padding: 20px 0; }
+.booking-summary { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 16px; background: var(--turf); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.booking-summary > div { display: grid; gap: 2px; }
+.summary-total { text-align: right; }
+.summary-total strong { font-family: var(--font-display); font-size: 1.5rem; color: var(--em-hi); }
+
+/* ===== My bookings / registrations ===== */
+.booking-list, .registration-list { display: grid; gap: 14px; }
+.booking-item {
+  display: grid; grid-template-columns: 220px minmax(0, 1fr) auto auto; gap: 20px; align-items: center;
+  background: var(--pitch); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px 22px;
+}
+.booking-date { display: grid; gap: 4px; }
+.booking-date span, .booking-info .muted { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 0.88rem; }
+.booking-info { display: grid; gap: 4px; min-width: 0; }
+.booking-arena { font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; color: var(--chalk); }
+.booking-side { display: grid; justify-items: end; gap: 6px; }
+
+.registration-card { background: var(--pitch); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px; display: grid; gap: 10px; }
+.registration-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.registration-title { font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; color: var(--chalk); }
+.registration-team { color: var(--em-hi); font-weight: 700; }
+
+/* ===== Profile ===== */
+.profile-card { grid-auto-flow: column; justify-content: start; align-items: center; gap: 22px; }
+.profile-info { display: grid; gap: 8px; }
+.profile-info p { display: flex; align-items: center; gap: 10px; color: var(--mute); }
+.stat-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.stat-link { display: grid; gap: 4px; padding: 22px; background: var(--pitch); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--chalk); transition: border-color 0.18s; }
+.stat-link:hover { border-color: var(--em); text-decoration: none; }
+.stat-link svg { color: var(--em); margin-bottom: 6px; }
+.stat-link strong { font-family: var(--font-display); font-size: 2rem; line-height: 1; }
+.stat-link span { color: var(--mute); }
+
+@media (max-width: 1040px) {
+  .detail-layout { grid-template-columns: 1fr; }
+  .detail-side { position: static; }
+  .booking-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .booking-date { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .detail-grid, .stat-pair { grid-template-columns: 1fr; }
+  .booking-item { grid-template-columns: 1fr; }
+  .booking-side { justify-items: start; grid-auto-flow: column; justify-content: space-between; align-items: center; }
+  .tournament-hero { padding: 22px; }
+  .profile-card { grid-auto-flow: row; }
+  .date-pick { grid-template-columns: auto 1fr; }
+  .date-pick input { grid-column: 1 / -1; }
+}
