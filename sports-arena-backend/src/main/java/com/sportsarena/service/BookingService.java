@@ -7,6 +7,7 @@ import com.sportsarena.dto.Dtos.SlotResponse;
 import com.sportsarena.entity.*;
 import com.sportsarena.exception.ApiException;
 import com.sportsarena.repository.BookingRepository;
+import com.sportsarena.repository.PaymentRepository;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -27,20 +28,23 @@ import java.util.List;
 public class BookingService {
 
     private final BookingRepository bookingRepository;
+    private final PaymentRepository paymentRepository;
     private final ArenaService arenaService;
     private final long holdMinutes;
 
     public BookingService(
             BookingRepository bookingRepository,
+            PaymentRepository paymentRepository,
             ArenaService arenaService,
             @Value("${app.booking.hold-minutes}") long holdMinutes
     ) {
         this.bookingRepository = bookingRepository;
+        this.paymentRepository = paymentRepository;
         this.arenaService = arenaService;
         this.holdMinutes = holdMinutes;
     }
 
-    // VALIDATE BOOKING DATE: TODAY TO ONE MONTH ONLY
+    // VALIDATE BOOKING DATE
     private void validateBookingDate(LocalDate date) {
 
         if (date == null) {
@@ -73,7 +77,6 @@ public class BookingService {
     @Transactional
     public BookingResponse create(User user, BookingRequest req) {
 
-        // Backend date validation
         validateBookingDate(req.date());
 
         Arena arena = arenaService.get(req.arenaId());
@@ -162,28 +165,6 @@ public class BookingService {
                 .toList();
     }
 
-    // ADMIN CONFIRM BOOKING
-    @Transactional
-    public BookingResponse confirmBooking(Long id) {
-
-        Booking booking = bookingRepository.findById(id)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "Booking not found"
-                ));
-
-        if (booking.getStatus() != BookingStatus.PENDING) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "Only pending bookings can be confirmed"
-            );
-        }
-
-        booking.setStatus(BookingStatus.CONFIRMED);
-
-        return toResponse(booking);
-    }
-
     // CANCEL BOOKING
     @Transactional
     public BookingResponse cancel(User user, Long id) {
@@ -218,7 +199,6 @@ public class BookingService {
     // GENERATE AVAILABLE AND BOOKED SLOTS
     public List<SlotResponse> bookedSlots(Long arenaId, LocalDate date) {
 
-        // Do not provide availability outside the one-month window
         validateBookingDate(date);
 
         Arena arena = arenaService.get(arenaId);
@@ -228,7 +208,6 @@ public class BookingService {
 
         List<SlotResponse> slots = new ArrayList<>();
 
-        // Validate arena timings
         if (openTime == null || closeTime == null
                 || !closeTime.isAfter(openTime)) {
             return slots;
@@ -241,14 +220,12 @@ public class BookingService {
                         BookingStatus.CANCELLED
                 );
 
-        // Convert opening and closing times into minutes
         int startMinute = openTime.getHour() * 60
                 + openTime.getMinute();
 
         int closeMinute = closeTime.getHour() * 60
                 + closeTime.getMinute();
 
-        // Generate one-hour slots without LocalTime overflow
         for (int minute = startMinute;
              minute + 60 <= closeMinute;
              minute += 60) {
@@ -307,6 +284,13 @@ public class BookingService {
     // CONVERT ENTITY TO RESPONSE DTO
     public BookingResponse toResponse(Booking booking) {
 
+        String paymentStatus = paymentRepository
+                .findFirstByBooking_IdAndStatusOrderByCreatedAtDesc(
+                        booking.getId(),
+                        PaymentStatus.SUCCESS
+                )
+                .isPresent() ? "SUCCESS" : "UNPAID";
+
         return new BookingResponse(
                 booking.getId(),
                 booking.getArena().getId(),
@@ -317,6 +301,7 @@ public class BookingService {
                 booking.getEndTime(),
                 booking.getAmount(),
                 booking.getStatus(),
+                paymentStatus,
                 booking.getCreatedAt()
         );
     }

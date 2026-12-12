@@ -328,3 +328,31 @@ svg {
   -webkit-user-drag: none;
   user-drag: none;
 }
+.booking-statuses {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.payment-paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: rgba(22, 163, 74, 0.12);
+  color: #16a34a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.payment-unpaid {
+  display: inline-flex;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+}

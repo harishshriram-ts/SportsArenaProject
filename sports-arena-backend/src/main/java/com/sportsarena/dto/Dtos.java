@@ -65,6 +65,7 @@ public final class Dtos {
             LocalTime endTime,
             BigDecimal amount,
             BookingStatus status,
+            String paymentStatus,
             LocalDateTime createdAt
     ) {}
 
@@ -75,7 +76,6 @@ public final class Dtos {
     ) {}
 
     // Payment DTOs
-    // Amount is in paise (Razorpay's smallest currency unit).
     public record OrderResponse(
             String orderId,
             long amount,

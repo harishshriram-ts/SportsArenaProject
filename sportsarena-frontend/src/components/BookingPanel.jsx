@@ -1,16 +1,23 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, CheckCircle2, ShieldAlert } from 'lucide-react';
+
 import SlotGrid, { SlotLegend } from './SlotGrid';
 import { Spinner } from './Loader';
 import ErrorState, { InlineError } from './ErrorState';
 import useAsync from '../hooks/useAsync';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+
 import { createBooking } from '../services/bookingService';
+import {
+  createPaymentOrder,
+  verifyPayment,
+} from '../services/paymentService';
+
 import { getAvailability } from '../services/arenaService';
 import { getErrorMessage } from '../utils/errors';
+
 import {
   formatDate,
   formatMoney,
@@ -19,15 +26,32 @@ import {
   todayISO,
   withSeconds,
 } from '../utils/format';
+
 import { BOOKING_HOLD_MINUTES } from '../utils/constants';
 
+// Load Razorpay Checkout script.
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+
+    document.body.appendChild(script);
+  });
+}
+
 // Calculate the maximum date: one calendar month from today.
-// Clamp the day when the next month has fewer days.
 function getMaxBookingDate() {
   const today = todayISO();
   const [year, month, day] = today.split('-').map(Number);
 
-  // month is 1-based here; this creates the first day of next month.
   const nextMonth = new Date(year, month, 1);
 
   const lastDayOfNextMonth = new Date(
@@ -93,7 +117,6 @@ export default function BookingPanel({ arena }) {
   function handleDateChange(value) {
     if (!value) return;
 
-    // Extra frontend protection against dates outside the allowed range.
     if (value < minBookingDate || value > maxBookingDate) {
       toast.error('Bookings are allowed only within the next month.');
       return;
@@ -143,6 +166,81 @@ export default function BookingPanel({ arena }) {
     };
   }, [selection, slots, arena.pricePerHour]);
 
+  async function startPayment(booking) {
+    // Load Razorpay Checkout.
+    const scriptLoaded = await loadRazorpayScript();
+
+    if (!scriptLoaded) {
+      throw new Error('Unable to load Razorpay Checkout. Check your internet connection.');
+    }
+
+    // Ask backend to create a Razorpay order.
+    const order = await createPaymentOrder(booking.id);
+
+    const options = {
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency,
+      name: 'SportsArena',
+      description: `Arena booking #${booking.id}`,
+      order_id: order.orderId,
+
+      handler: async function (response) {
+        try {
+          // Verify payment on the backend.
+          const verifiedBooking = await verifyPayment({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          });
+
+          setBooked(verifiedBooking);
+          toast.success('Payment successful! Your booking is confirmed.');
+          await reload();
+        } catch (err) {
+          setSubmitError(
+            getErrorMessage(
+              err,
+              'Payment verification failed. Please contact support before retrying.'
+            )
+          );
+
+          toast.error('Payment verification could not be completed.');
+          await reload();
+        }
+      },
+
+      prefill: {
+        name: user?.name || '',
+        email: user?.email || '',
+      },
+
+      theme: {
+        color: '#16a34a',
+      },
+
+      modal: {
+        ondismiss: function () {
+          setSubmitError(
+            'Payment window closed. Your booking remains pending while its hold is active. You can retry from My Bookings.'
+          );
+        },
+      },
+    };
+
+    const checkout = new window.Razorpay(options);
+
+    checkout.on('payment.failed', function (response) {
+      setSubmitError(
+        response.error?.description || 'Payment failed. You can retry from My Bookings.'
+      );
+
+      toast.error('Payment failed.');
+    });
+
+    checkout.open();
+  }
+
   async function handleBook() {
     if (!user) {
       navigate('/login', {
@@ -153,7 +251,6 @@ export default function BookingPanel({ arena }) {
 
     if (!summary) return;
 
-    // Prevent submitting an out-of-range date.
     if (date < todayISO() || date > getMaxBookingDate()) {
       setSubmitError('You can only book within the next month.');
       return;
@@ -163,6 +260,7 @@ export default function BookingPanel({ arena }) {
     setSubmitError('');
 
     try {
+      // First create a pending booking.
       const booking = await createBooking({
         arenaId: arena.id,
         date,
@@ -173,15 +271,21 @@ export default function BookingPanel({ arena }) {
       setBooked(booking);
       setSelection(null);
 
-      toast.success('Slot booked. It is now pending confirmation.');
-
       await reload();
+
+      // Then create the Razorpay order and open Checkout.
+      await startPayment(booking);
     } catch (err) {
       setSubmitError(
-        getErrorMessage(err, 'We could not create this booking.')
+        getErrorMessage(
+          err,
+          'We could not start the booking payment.'
+        )
       );
 
-      if (err.response?.status === 409) reload();
+      if (err.response?.status === 409) {
+        await reload();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -263,7 +367,14 @@ export default function BookingPanel({ arena }) {
       )}
 
       {booked && (
-        <div className="notice notice-success" role="status">
+        <div
+          className={`notice ${
+            booked.status === 'CONFIRMED'
+              ? 'notice-success'
+              : 'notice-info'
+          }`}
+          role="status"
+        >
           <CheckCircle2 size={18} />
 
           <div>
@@ -273,9 +384,10 @@ export default function BookingPanel({ arena }) {
             </strong>
 
             <p>
-              Amount {formatMoney(booked.amount)}. It stays pending and is
-              released automatically after {BOOKING_HOLD_MINUTES} minutes
-              unless the arena confirms it.{' '}
+              Amount {formatMoney(booked.amount)}.{' '}
+              {booked.status === 'CONFIRMED'
+                ? 'Payment verified. Your booking is confirmed.'
+                : `Payment is pending. Your booking hold lasts ${BOOKING_HOLD_MINUTES} minutes.`}{' '}
               <Link to="/my-bookings">View my bookings</Link>
             </p>
           </div>
@@ -321,8 +433,8 @@ export default function BookingPanel({ arena }) {
 
         {user
           ? submitting
-            ? 'Booking'
-            : 'Book this slot'
+            ? 'Starting payment...'
+            : 'Book and Pay'
           : 'Sign in to book'}
       </button>
     </section>

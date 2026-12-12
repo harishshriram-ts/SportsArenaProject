@@ -55,15 +55,6 @@ public class BookingController {
         return bookingService.cancel(user, id);
     }
 
-    // ADMIN CONFIRM BOOKING
-    @PutMapping("/{id}/confirm")
-    @PreAuthorize("hasRole('ADMIN')")
-    public BookingResponse confirm(
-            @PathVariable Long id
-    ) {
-        return bookingService.confirmBooking(id);
-    }
-
     // GET ALL BOOKINGS (ADMIN ONLY)
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
